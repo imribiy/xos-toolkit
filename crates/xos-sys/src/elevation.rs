@@ -43,10 +43,6 @@ fn resources() -> &'static Mutex<HashMap<String, &'static [u8]>> {
             include_bytes!("../../../resources/DefenderOFF.ps1"),
         );
         m.insert(
-            "XOSToolkit.XOS.pow".to_string(),
-            include_bytes!("../../../resources/XOS.pow"),
-        );
-        m.insert(
             "XOSToolkit.XOS-PowerSettings.csv".to_string(),
             include_bytes!("../../../resources/XOS-PowerSettings.csv"),
         );

@@ -210,8 +210,8 @@ pub fn is_hklm(key: &str) -> bool {
         || k.starts_with("HKEY_CLASSES_ROOT")
 }
 
-pub fn skip_absent_feature(feature_name: &str) -> bool {
-    if !xos_sys::is_feature_absent_on_this_build(feature_name) {
+pub fn skip_absent_feature(feature_name: &str, enable_exit_code: Option<i32>) -> bool {
+    if !xos_sys::is_feature_not_available_code(enable_exit_code) {
         return false;
     }
     session_log::operation_succeeded(

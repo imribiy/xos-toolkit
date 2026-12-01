@@ -288,13 +288,22 @@ impl DefLog {
             ));
             return true;
         }
-        self.run(
+        if self.run(
             &format!("Service {svc} -> Start={start}"),
             "reg.exe",
             &format!(
                 "add \"HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\{svc}\" /v Start /t REG_DWORD /d {start} /f"
             ),
-        )
+        ) {
+            return true;
+        }
+        if get_service_start_type(svc) == start {
+            self.log(&format!(
+                "    {svc} refused the write, but Start is already {start}; left as it is."
+            ));
+            return true;
+        }
+        false
     }
 
     fn run_task_disable(&self, tag: &str, task_path: &str) -> bool {
@@ -586,26 +595,6 @@ fn enable_defender(
     l.log("--- Pre-state registry snapshot ---");
     l.snapshot_enable();
 
-    let engine_already_up = process_running("MsMpEng")
-        && get_service_start_type("WinDefend") == 2
-        && reg_get_dword(RTP_KEY, "DisableRealtimeMonitoring") != Some(1);
-
-    if engine_already_up {
-        l.log("--- Already enabled ---");
-        l.log("  WinDefend is automatic and the engine is running, so there is nothing to write.");
-        l.log("  A running Defender engine protects its own registry keys, so writes here would be refused and none are needed.");
-        let (cleared, cleanup_ok) = clear_disable_leftovers(l);
-        if options.show_result {
-            let msg = match (cleared, cleanup_ok) {
-                (_, false) => "Windows Defender is already enabled and its engine is running, but a leftover of an earlier disable could not be removed. See the log.",
-                (true, true) => "Windows Defender is already enabled and its engine is running. Leftovers of an earlier disable were removed.",
-                (false, true) => "Windows Defender is already enabled and its engine is running. Nothing needed changing.",
-            };
-            done(host, msg, !cleanup_ok, None);
-        }
-        return cleanup_ok;
-    }
-
     let busy = Busy {
         on: Cell::new(false),
         hooks,
@@ -614,11 +603,18 @@ fn enable_defender(
     let mut required_operations_ok = true;
 
     l.log("--- Remove boot safety task ---");
-    l.run(
-        "Delete ONSTART task",
-        "schtasks.exe",
-        "/delete /tn XOS-DefenderDisable /f",
-    );
+    if get_task_state(r"\XOS-DefenderDisable") >= 0 {
+        l.run(
+            "Delete ONSTART task",
+            "schtasks.exe",
+            "/delete /tn XOS-DefenderDisable /f",
+        );
+        let gone = get_task_state(r"\XOS-DefenderDisable") < 0;
+        l.log(&format!("  XOS-DefenderDisable removed: {}", bool_text(gone)));
+        required_operations_ok &= gone;
+    } else {
+        l.log("  XOS-DefenderDisable is not present; nothing to remove.");
+    }
 
     l.log("--- Restore service Start values ---");
     let mut services_restored = true;
@@ -838,6 +834,13 @@ fn enable_defender(
             1,
         ),
     );
+    for logger in ["DefenderApiLogger", "DefenderAuditLogger"] {
+        let start = reg_get_dword(
+            &format!(r"HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\{logger}"),
+            "Start",
+        );
+        l.log(&format!("  {logger} Start after write: {start:?}"));
+    }
 
     l.log("--- Remove SettingsPageVisibility ---");
     let sv_del = remove_hidden_settings_page("windowsdefender");
@@ -886,44 +889,6 @@ fn enable_defender(
         options.show_result,
         options.defer_reboot_status,
     )
-}
-
-fn clear_disable_leftovers(l: &mut DefLog) -> (bool, bool) {
-    let mut found = false;
-    let mut ok = true;
-    if get_task_state(r"\XOS-DefenderDisable") >= 0 {
-        found = true;
-        l.log("--- Remove boot safety task left by an earlier disable ---");
-        l.run(
-            "Delete ONSTART task",
-            "schtasks.exe",
-            "/delete /tn XOS-DefenderDisable /f",
-        );
-        let gone = get_task_state(r"\XOS-DefenderDisable") < 0;
-        l.log(&format!(
-            "  XOS-DefenderDisable removed: {}",
-            bool_text(gone)
-        ));
-        ok &= gone;
-    }
-    for logger in ["DefenderApiLogger", "DefenderAuditLogger"] {
-        let key = format!(r"HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\{logger}");
-        if reg_get_dword(&key, "Start") == Some(0) {
-            found = true;
-            l.log(&format!(
-                "--- Re-enable {logger} left off by an earlier disable ---"
-            ));
-            l.run(
-                &format!("{logger} Start=1"),
-                "reg.exe",
-                &reg_add_dword(&key, "Start", 1),
-            );
-            let on = reg_get_dword(&key, "Start") == Some(1);
-            l.log(&format!("  {logger} Start=1: {}", bool_text(on)));
-            ok &= on;
-        }
-    }
-    (found, ok)
 }
 
 fn bool_text(b: bool) -> &'static str {

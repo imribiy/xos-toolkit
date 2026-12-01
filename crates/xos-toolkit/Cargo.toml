@@ -22,6 +22,8 @@ xos-page-network.workspace = true
 xos-page-system.workspace = true
 xos-page-config.workspace = true
 xos-page-troubleshoot.workspace = true
+xos-page-setup = { path = "../xos-page-setup" }
+xos-playbook = { path = "../xos-playbook" }
 chrono.workspace = true
 regex.workspace = true
 serde_json.workspace = true

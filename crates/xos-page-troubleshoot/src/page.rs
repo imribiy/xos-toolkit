@@ -45,7 +45,6 @@ fn put_busy_text(text: String) {
 }
 
 pub struct TroubleshootPage {
-    is_xos: bool,
 }
 
 impl Default for TroubleshootPage {
@@ -113,7 +112,6 @@ fn card(id: &str, title: &str, description: &str, button: Control) -> Card {
 impl TroubleshootPage {
     pub fn new() -> Self {
         Self {
-            is_xos: detect::is_xos(),
         }
     }
 
@@ -461,10 +459,17 @@ impl TroubleshootPage {
         } else {
             reset_trackers();
             host.set_status("Windows Time repair was incomplete.");
-            host.warn(
-                "Windows Time was repaired, but the first synchronization attempt failed. Check your internet connection and try Sync now in Windows Settings.",
-                TITLE,
-            );
+            let text = if !required {
+                "Windows Time could not be repaired: setting up or starting the Windows Time service failed (sc config, w32tm /register or net start). Restart your PC and try again."
+            } else if !configured {
+                "Windows Time is running, but its time servers could not be set (w32tm /config). Try again, or set the time server in Windows Settings."
+            } else {
+                "Windows Time was repaired, but the first synchronization attempt failed. Check your internet connection and try Sync now in Windows Settings."
+            };
+            log::log(&format!(
+                "[TIME] Repair incomplete: service={required} servers={configured} resync={synced}"
+            ));
+            host.warn(text, TITLE);
         }
     }
 
@@ -647,7 +652,8 @@ fn restore_all_features_tasks_and_devices(host: &dyn Host) -> bool {
         {
             if let Some(st) = states.get(f) {
                 if !xos_sys::is_feature_state_enabled(st) {
-                    features_ok &= xos_sys::enable_feature(f) || u::skip_absent_feature(f);
+                    let (enabled, exit_code) = xos_sys::enable_feature_code(f);
+                    features_ok &= enabled || u::skip_absent_feature(f, exit_code);
                 }
             }
         }
@@ -745,7 +751,7 @@ impl Page for TroubleshootPage {
                 "Turns the settings XOS changed back to Windows defaults: registry tweaks, services, scheduled tasks, UAC, telemetry and more. Apps XOS removed are not reinstalled. Requires a restart.",
                 Control::button("uninstall", "Uninstall XOS", BtnStyle::Warning),
             )
-            .visible(self.is_xos),
+            .visible(detect::is_xos()),
         )
     }
 

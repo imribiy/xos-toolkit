@@ -525,17 +525,11 @@ export component RowView inherits VerticalLayout {
     in property <string> card-id;
     vertical-stretch: rd.bottom ? 1 : 0;
     alignment: rd.bottom ? end : start;
-    if rd.filler: FlexboxLayout {
+    FlexboxLayout {
         spacing: 8px;
-        alignment: start;
-        cross-axis-alignment: center;
-        for ctl in rd.controls: ControlView {
-            c: ctl;
-            card-id: card-id;
-        }
-    }
-    if !rd.filler: HorizontalLayout {
-        spacing: 8px;
+        flex-wrap: rd.filler ? FlexboxLayoutWrap.wrap : FlexboxLayoutWrap.no-wrap;
+        alignment: rd.filler ? LayoutAlignment.start : LayoutAlignment.stretch;
+        cross-axis-alignment: rd.filler ? CrossAxisAlignment.center : CrossAxisAlignment.stretch;
         for ctl in rd.controls: ControlView {
             c: ctl;
             card-id: card-id;
@@ -620,7 +614,7 @@ export component PairView inherits VerticalLayout {
     }
     if !(wide && pair.two): VerticalLayout {
         spacing: 12px;
-        CardView { card: pair.a; }
-        if pair.two: CardView { card: pair.b; }
+        CardView { card: pair.a; width: root.avail; }
+        if pair.two: CardView { card: pair.b; width: root.avail; }
     }
 }

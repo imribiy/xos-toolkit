@@ -1,0 +1,11 @@
+[package]
+name = "xos-page-setup"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+xos-core.workspace = true
+xos-sys.workspace = true
+xos-playbook = { path = "../xos-playbook" }
+anyhow.workspace = true

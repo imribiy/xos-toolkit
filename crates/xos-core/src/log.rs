@@ -154,12 +154,16 @@ pub fn log_directory() -> Option<PathBuf> {
 }
 
 fn write(message: &str) {
+    if state().path.is_none() {
+        return;
+    }
+    let redacted = crate::redact::redact(message);
     let st = state();
     let Some(p) = &st.path else { return };
     let line = format!(
         "[{}] {}\r\n",
         chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f"),
-        crate::redact::redact(message)
+        redacted
     );
     if let Ok(mut f) = OpenOptions::new()
         .create(true)

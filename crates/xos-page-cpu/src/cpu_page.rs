@@ -1348,7 +1348,7 @@ impl Page for CpuPage {
             "Apply All Rules Now",
             BtnStyle::Warning,
         ));
-        editor = editor.actions(buttons);
+        editor = editor.controls(buttons);
 
         let mut model = PageModel::new(
             "Cpu",

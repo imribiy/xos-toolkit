@@ -23,7 +23,8 @@ impl Page for Placeholder {
     fn handle(&self, _host: &dyn Host, _event: &Event) {}
 }
 
-const NAV: &[(&str, &str)] = &[
+pub(crate) const NAV: &[(&str, &str)] = &[
+    ("Setup", "XOS Setup"),
     ("Apps", "App Installer"),
     ("AppX", "AppX Manager"),
     ("Cleanup", "Disk Cleanup"),
@@ -46,6 +47,7 @@ const NAV: &[(&str, &str)] = &[
 
 pub fn all() -> Vec<Arc<dyn Page>> {
     let mut ported: Vec<Arc<dyn Page>> = Vec::new();
+    ported.extend(xos_page_setup::pages());
     ported.extend(xos_page_software::pages());
     ported.extend(xos_page_cpu::pages());
     ported.extend(xos_page_gaming::pages());

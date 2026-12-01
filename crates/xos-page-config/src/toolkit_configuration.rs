@@ -18,10 +18,10 @@ use xos_core::{log, session_log};
 use xos_cpu::rules::{self, CpuRulesConfig};
 use xos_cpu::topology;
 use xos_sys::{
-    config_service_reg, config_service_sc, disable_feature, disable_task, enable_feature,
+    config_service_reg, config_service_sc, disable_feature, disable_task, enable_feature_code,
     enable_task, get_all_feature_states, get_choco_installed_packages, get_service_start_type,
     get_task_state, get_task_state_verified, get_task_states_batch, get_windows_build_number,
-    is_choco_installed, is_feature_absent_on_this_build, is_feature_state_enabled,
+    is_choco_installed, is_feature_not_available_code, is_feature_state_enabled,
     is_tolerant_task_path, reg_get_dword, run_as_ti, service_exists, set_service_grouping_values,
     CiMap, FEATURE_NOT_AVAILABLE_TEXT,
 };
@@ -1607,15 +1607,15 @@ pub fn apply(
             if enabled == state.enabled {
                 continue;
             }
-            let ok = if state.enabled {
-                enable_feature(name)
+            let (ok, exit_code) = if state.enabled {
+                enable_feature_code(name)
             } else {
-                disable_feature(name)
+                (disable_feature(name), None)
             };
             if ok {
                 changed_features.push(state);
                 result.reboot_required = true;
-            } else if state.enabled && is_feature_absent_on_this_build(name) {
+            } else if state.enabled && is_feature_not_available_code(exit_code) {
                 result.skipped += 1;
                 session_log::operation_succeeded(
                     &format!("command exit {FEATURE_NOT_AVAILABLE_TEXT}"),

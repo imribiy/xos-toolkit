@@ -698,6 +698,30 @@ impl Shell {
     }
 }
 
+fn nav_entries() -> Vec<NavEntry> {
+    vec![
+        NavEntry { id: "Setup", label: "XOS Setup", group: "XOS" },
+        NavEntry { id: "Apps", label: "App Installer", group: "SOFTWARE" },
+        NavEntry { id: "AppX", label: "AppX Manager", group: "SOFTWARE" },
+        NavEntry { id: "Cleanup", label: "Disk Cleanup", group: "SOFTWARE" },
+        NavEntry { id: "DriverCleaner", label: "Driver Cleaner", group: "SOFTWARE" },
+        NavEntry { id: "Startup", label: "Startup Manager", group: "SOFTWARE" },
+        NavEntry { id: "System", label: "System", group: "CONTROL" },
+        NavEntry { id: "Visuals", label: "Visuals", group: "CONTROL" },
+        NavEntry { id: "Gaming", label: "Gaming", group: "CONTROL" },
+        NavEntry { id: "Network", label: "Network", group: "CONTROL" },
+        NavEntry { id: "Update", label: "Updates", group: "CONTROL" },
+        NavEntry { id: "Peripherals", label: "Peripherals", group: "CONTROL" },
+        NavEntry { id: "MsiMode", label: "MSI Mode", group: "CONTROL" },
+        NavEntry { id: "Cpu", label: "CPU Affinity", group: "CONTROL" },
+        NavEntry { id: "Services", label: "Services", group: "CONTROL" },
+        NavEntry { id: "Troubleshoot", label: "Troubleshooting", group: "RECOVERY" },
+        NavEntry { id: "Stability", label: "Stability Monitor", group: "RECOVERY" },
+        NavEntry { id: "Configuration", label: "Configuration Backup", group: "RECOVERY" },
+        NavEntry { id: "About", label: "About", group: " " },
+    ]
+}
+
 pub fn run(pages: Vec<Arc<dyn Page>>) -> Result<(), slint::PlatformError> {
     let ui = AppWindow::new()?;
     let dark = crate::settings::theme().is_dark();
@@ -718,26 +742,7 @@ pub fn run(pages: Vec<Arc<dyn Page>>) -> Result<(), slint::PlatformError> {
         }
     }
 
-    let nav = vec![
-        NavEntry { id: "Apps", label: "App Installer", group: "SOFTWARE" },
-        NavEntry { id: "AppX", label: "AppX Manager", group: "SOFTWARE" },
-        NavEntry { id: "Cleanup", label: "Disk Cleanup", group: "SOFTWARE" },
-        NavEntry { id: "DriverCleaner", label: "Driver Cleaner", group: "SOFTWARE" },
-        NavEntry { id: "Startup", label: "Startup Manager", group: "SOFTWARE" },
-        NavEntry { id: "System", label: "System", group: "CONTROL" },
-        NavEntry { id: "Visuals", label: "Visuals", group: "CONTROL" },
-        NavEntry { id: "Gaming", label: "Gaming", group: "CONTROL" },
-        NavEntry { id: "Network", label: "Network", group: "CONTROL" },
-        NavEntry { id: "Update", label: "Updates", group: "CONTROL" },
-        NavEntry { id: "Peripherals", label: "Peripherals", group: "CONTROL" },
-        NavEntry { id: "MsiMode", label: "MSI Mode", group: "CONTROL" },
-        NavEntry { id: "Cpu", label: "CPU Affinity", group: "CONTROL" },
-        NavEntry { id: "Services", label: "Services", group: "CONTROL" },
-        NavEntry { id: "Troubleshoot", label: "Troubleshooting", group: "RECOVERY" },
-        NavEntry { id: "Stability", label: "Stability Monitor", group: "RECOVERY" },
-        NavEntry { id: "Configuration", label: "Configuration Backup", group: "RECOVERY" },
-        NavEntry { id: "About", label: "About", group: " " },
-    ];
+    let nav = nav_entries();
 
     let shell = Arc::new(Shell {
         pages,
@@ -986,5 +991,15 @@ mod tests {
         assert_eq!(option_index_in(&model, "svc:a", "svc:a", "Disabled (Recommended)"), Some(2));
         assert_eq!(option_index_in(&model, "svc:a", "svc:a", "Boot"), None);
         assert_eq!(option_index_in(&model, "svc:b", "svc:a", "Manual"), None);
+    }
+}
+
+#[cfg(test)]
+mod nav_tests {
+    #[test]
+    fn every_page_has_a_sidebar_entry() {
+        let nav: Vec<&str> = super::nav_entries().iter().map(|n| n.id).collect();
+        let pages: Vec<&str> = crate::pages::NAV.iter().map(|(id, _)| *id).collect();
+        assert_eq!(nav, pages);
     }
 }

@@ -2,7 +2,7 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Instant;
 
 use crate::ci_map::CiMap;
-use crate::process::{run_cmd_opts, run_cmd_output_timeout, CmdOptions};
+use crate::process::{run_cmd_opts, run_cmd_opts_code, run_cmd_output_timeout, CmdOptions};
 use crate::util::perf_detail;
 
 const FEATURE_NOT_AVAILABLE_EXIT_CODE: i32 = -2146498270;
@@ -36,8 +36,12 @@ fn state() -> &'static Mutex<State> {
 }
 
 pub fn enable_feature(feature_name: &str) -> bool {
+    enable_feature_code(feature_name).0
+}
+
+pub fn enable_feature_code(feature_name: &str) -> (bool, Option<i32>) {
     invalidate_feature_state_cache();
-    run_cmd_opts(
+    run_cmd_opts_code(
         "dism.exe",
         &format!("/online /Enable-Feature /FeatureName:\"{feature_name}\" /Quiet /NoRestart"),
         &CmdOptions {
@@ -61,18 +65,8 @@ pub fn disable_feature(feature_name: &str) -> bool {
     )
 }
 
-pub fn is_feature_absent_on_this_build(feature_name: &str) -> bool {
-    invalidate_feature_state_cache();
-    run_cmd_opts(
-        "dism.exe",
-        &format!("/online /Enable-Feature /FeatureName:\"{feature_name}\" /Quiet /NoRestart"),
-        &CmdOptions {
-            timeout_ms: Some(600000),
-            allow_restart_required: true,
-            accepted_exit_codes: &[FEATURE_NOT_AVAILABLE_EXIT_CODE],
-            ..Default::default()
-        },
-    )
+pub fn is_feature_not_available_code(exit_code: Option<i32>) -> bool {
+    exit_code == Some(FEATURE_NOT_AVAILABLE_EXIT_CODE)
 }
 
 pub fn invalidate_feature_state_cache() {
@@ -199,5 +193,13 @@ mod tests {
         assert_eq!(m.get("netfx3").map(|s| s.as_str()), Some("Disabled"));
         assert!(is_feature_state_enabled("enable pending"));
         assert!(!is_feature_state_enabled("Disabled"));
+    }
+
+    #[test]
+    fn only_the_dism_not_available_code_means_absent() {
+        assert!(is_feature_not_available_code(Some(-2146498270)));
+        assert!(!is_feature_not_available_code(Some(0)));
+        assert!(!is_feature_not_available_code(Some(1)));
+        assert!(!is_feature_not_available_code(None));
     }
 }

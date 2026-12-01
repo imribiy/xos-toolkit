@@ -593,12 +593,12 @@ pub fn restore_optional_features_from_log() -> bool {
             continue;
         }
 
-        let changed = if *want_enabled {
-            xos_sys::enable_feature(name)
+        let (changed, exit_code) = if *want_enabled {
+            xos_sys::enable_feature_code(name)
         } else {
-            xos_sys::disable_feature(name)
+            (xos_sys::disable_feature(name), None)
         };
-        if !changed && *want_enabled && skip_absent_feature(name) {
+        if !changed && *want_enabled && skip_absent_feature(name, exit_code) {
             continue;
         }
         uninstall_log(&format!(

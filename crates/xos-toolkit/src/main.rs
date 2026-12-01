@@ -50,6 +50,10 @@ pub fn restart_toolkit(reason: &str) -> Result<(), String> {
 }
 
 fn main() {
+    let argv: Vec<String> = std::env::args().collect();
+    if let Some(code) = xos_playbook::cli::try_run(&argv) {
+        std::process::exit(code);
+    }
     let release = !cfg!(debug_assertions);
     let claimed = release && bootstrap::claim();
     log::init(xos_core::VERSION);

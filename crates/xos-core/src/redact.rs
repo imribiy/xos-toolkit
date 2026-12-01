@@ -459,7 +459,7 @@ fn redact_inner(text: &mut String) {
     *text = email().replace_all(text, "<email>").into_owned();
     let k = known();
     if let Some(re) = &k.regex {
-        match replace_caps(re, text, &|c| {
+        if let Some(s) = replace_caps(re, text, &|c| {
             let v = c.get(0).map(|m| m.as_str()).unwrap_or("");
             let lower = v.to_lowercase();
             k.labels
@@ -469,8 +469,7 @@ fn redact_inner(text: &mut String) {
                 .unwrap_or("<user>")
                 .to_string()
         }) {
-            Some(s) => *text = s,
-            None => return,
+            *text = s;
         }
     }
     let steps: [&dyn Fn(&str) -> Option<String>; 7] = [
@@ -483,14 +482,12 @@ fn redact_inner(text: &mut String) {
         &|t| replace_lit(hex_mac(), t, "<mac>"),
     ];
     for step in steps {
-        match step(text) {
-            Some(s) => *text = s,
-            None => return,
+        if let Some(s) = step(text) {
+            *text = s;
         }
     }
-    match replace_lit(cisco_mac(), text, "<mac>") {
-        Some(s) => *text = s,
-        None => return,
+    if let Some(s) = replace_lit(cisco_mac(), text, "<mac>") {
+        *text = s;
     }
     let mut failed = false;
     let labelled = mac_label_line()
@@ -504,15 +501,13 @@ fn redact_inner(text: &mut String) {
             }
         })
         .into_owned();
-    if failed {
-        return;
+    if !failed {
+        *text = labelled;
     }
-    *text = labelled;
-    match replace_caps(ipv6(), text, &|c| {
+    if let Some(s) = replace_caps(ipv6(), text, &|c| {
         redact_ipv6(c.get(0).map(|m| m.as_str()).unwrap_or(""))
     }) {
-        Some(s) => *text = s,
-        None => return,
+        *text = s;
     }
     if let Some(s) = redact_ipv4_all(text) {
         *text = s;

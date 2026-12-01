@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicI8, Ordering};
 use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
 use winreg::RegKey;
 
@@ -9,10 +9,20 @@ const EXPECTED_SUPPORT_URLS: [&str; 2] = [
     "https://discord.gg/XTYEjZNPgX",
 ];
 
-static CACHED: OnceLock<bool> = OnceLock::new();
+static CACHED: AtomicI8 = AtomicI8::new(-1);
 
 pub fn is_xos() -> bool {
-    *CACHED.get_or_init(detect)
+    match CACHED.load(Ordering::SeqCst) {
+        0 => false,
+        1 => true,
+        _ => refresh(),
+    }
+}
+
+pub fn refresh() -> bool {
+    let value = detect();
+    CACHED.store(i8::from(value), Ordering::SeqCst);
+    value
 }
 
 fn detect() -> bool {

@@ -878,7 +878,11 @@ impl VisualsPage {
         self.refresh_states();
         self.set_overlay(host, None);
         app_state::require_reboot();
-        let skin_msg = if skin_ok { " XOS skin applied." } else { "" };
+        let skin_msg = if skin_ok {
+            " XOS skin applied."
+        } else {
+            " The XOS skin could not be applied."
+        };
         let host_msg = if start_menu_disabled {
             " The Windows Start Menu has been disabled."
         } else {
@@ -890,7 +894,7 @@ impl VisualsPage {
                 "Open Shell installed.{skin_msg}{host_msg}\nPlease restart your PC for changes to take full effect."
             ),
             false,
-            !start_menu_disabled,
+            !start_menu_disabled || !skin_ok,
         );
     }
 

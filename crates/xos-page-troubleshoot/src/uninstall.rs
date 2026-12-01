@@ -1671,7 +1671,6 @@ pub fn run_body() -> bool {
                 "ShowHibernateOption",
             ));
         }
-        // Fast Startup: the Toolkit System card can turn it off; 1 is the clean-Windows value.
         rec(u::uninstall_reg_set(
             r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power",
             "HiberbootEnabled",

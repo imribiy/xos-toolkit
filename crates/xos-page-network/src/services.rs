@@ -452,7 +452,7 @@ impl ServicesPage {
             }
         };
         ops::reset();
-        if idx < 0 || idx as usize == current {
+        if !(0..2).contains(&idx) || idx as usize == current {
             return;
         }
         let enable = idx == 0;

@@ -197,26 +197,32 @@ export component AppWindow inherits Window {
                     placeholder-text: "Search modules...";
                     edited(t) => { root.search-changed(t); }
                 }
-                ListView {
+                nav-sv := ScrollView {
                     accessible-role: tab-list;
                     accessible-label: "Pages";
                     accessible-id: "nav";
                     vertical-stretch: 1;
-                    for item in root.nav: VerticalLayout {
-                        padding-bottom: 2px;
-                        if item.group != "": Text {
-                            text: item.group;
-                            font-size: 11px;
-                            font-weight: 600;
-                            color: Theme.text-muted;
-                            height: 28px;
-                            vertical-alignment: bottom;
-                        }
-                        NavButton {
-                            text: item.label;
-                            active: item.active;
-                            aid: "nav/" + item.id;
-                            clicked => { root.navigate(item.id); }
+                    content-width: self.visible-width;
+                    content-height: nav-col.preferred-height;
+                    nav-col := VerticalLayout {
+                        width: nav-sv.visible-width;
+                        alignment: start;
+                        for item in root.nav: VerticalLayout {
+                            padding-bottom: 2px;
+                            if item.group != "": Text {
+                                text: item.group;
+                                font-size: 11px;
+                                font-weight: 600;
+                                color: Theme.text-muted;
+                                height: 28px;
+                                vertical-alignment: bottom;
+                            }
+                            NavButton {
+                                text: item.label;
+                                active: item.active;
+                                aid: "nav/" + item.id;
+                                clicked => { root.navigate(item.id); }
+                            }
                         }
                     }
                 }

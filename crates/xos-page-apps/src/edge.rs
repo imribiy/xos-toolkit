@@ -530,7 +530,8 @@ fn run_component_uninstaller(
             break status.code().unwrap_or(-1);
         }
         if Instant::now() >= deadline {
-            bail!("The Edge component uninstaller did not finish. Wait before retrying.");
+            xos_sys::terminate_process_tree(&mut child);
+            bail!("The Edge component uninstaller did not finish within 120 s and was stopped.");
         }
         std::thread::sleep(Duration::from_millis(100));
     };

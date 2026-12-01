@@ -107,7 +107,6 @@ const SEARCH_IFEO_KEYS: [&str; 3] = [
 const BG_MSG_TAGS: [i32; 2] = [20, 8];
 const BG_MSG_OPTIONS: [&str; 2] = ["50 Hz (Low)", "125 Hz (Default)"];
 
-// Must keep "Please reboot" so app_state raises the reboot bar.
 const RESUME_ENABLED_MSG: &str = "Resume Enabled. Please reboot.";
 const RESUME_DISABLED_MSG: &str = "Resume Disabled. Please reboot.";
 
@@ -533,8 +532,9 @@ fn stage_uefi_lock_clear() -> (bool, String) {
 
     let result = (|| -> (bool, String) {
         let dest_dir = format!(r"{drv}\EFI\Microsoft\Boot");
+        let staged = format!(r"{dest_dir}\SecConfig.efi");
         let _ = std::fs::create_dir_all(&dest_dir);
-        if let Err(ex) = std::fs::copy(&sec_config, format!(r"{dest_dir}\SecConfig.efi")) {
+        if let Err(ex) = std::fs::copy(&sec_config, &staged) {
             return (false, format!("Failed staging the unlock entry: {ex}"));
         }
 
@@ -543,26 +543,38 @@ fn stage_uefi_lock_clear() -> (bool, String) {
             "bcdedit.exe",
             &format!("/create {guid} /d \"DebugTool\" /application osloader"),
         );
-        let mut bcd_ok = run_cmd(
+        let bcd_ok = run_cmd(
             "bcdedit.exe",
             &format!("/set {guid} path \"\\EFI\\Microsoft\\Boot\\SecConfig.efi\""),
-        );
-        bcd_ok &= run_cmd(
+        ) && run_cmd(
+            "bcdedit.exe",
+            &format!("/set {guid} device partition={drv}"),
+        ) && run_cmd(
+            "bcdedit.exe",
+            &format!("/set {guid} loadoptions \"DISABLE-LSA-ISO,DISABLE-VBS\""),
+        ) && run_cmd(
             "bcdedit.exe",
             &format!("/set {{bootmgr}} bootsequence {guid}"),
         );
-        bcd_ok &= run_cmd(
-            "bcdedit.exe",
-            &format!("/set {guid} loadoptions \"DISABLE-LSA-ISO,DISABLE-VBS\""),
-        );
-        bcd_ok &= run_cmd(
-            "bcdedit.exe",
-            &format!("/set {guid} device partition={drv}"),
-        );
         if !bcd_ok {
+            let entry_removed = run_cmd("bcdedit.exe", &format!("/delete {guid} /f"));
+            let file_removed = match std::fs::remove_file(&staged) {
+                Ok(()) => true,
+                Err(ex) => {
+                    log::log(&format!(
+                        "[VBS] Staged {staged} could not be removed: {ex}"
+                    ));
+                    false
+                }
+            };
+            let detail = if entry_removed && file_removed {
+                "The partial entry was removed, so the next boot is unchanged."
+            } else {
+                "The partial entry could not be fully removed; run \"bcdedit /enum {bootmgr}\" and check that bootsequence does not name {0cb3b571-2f2e-4343-a879-d86a476d7215} before restarting."
+            };
             return (
                 false,
-                "Failed to configure the one-time firmware unlock boot entry.".to_string(),
+                format!("Failed to configure the one-time firmware unlock boot entry. {detail}"),
             );
         }
         (true, String::new())
@@ -588,9 +600,6 @@ fn power_cfg_defaults() -> bool {
     ok
 }
 
-/// Fast Startup state from HibernateEnabled, the HiberbootEnabled setting and the
-/// HiberbootEnabled policy. Fast Startup is a partial hibernate, so with hibernation
-/// off it cannot run whatever HiberbootEnabled says; a policy value overrides the setting.
 fn fast_startup_state(
     hibernate: Option<i32>,
     setting: Option<i32>,
@@ -1183,11 +1192,6 @@ impl SystemPage {
 
     fn xos_plan_import(&self, host: &dyn Host) {
         xos_sys::ops::reset();
-        if is_xos_power_plan_imported() {
-            self.done(host, "XOS Power Plan is already installed.", false, None);
-            return;
-        }
-
         let (success, detail) = import_xos_power_plan_detail();
         if success {
             sync_power_plan_context_menu();
@@ -1641,11 +1645,19 @@ impl SystemPage {
 
     fn vbs_disable(&self, host: &dyn Host) {
         xos_sys::ops::reset();
+        if !ask_yes_no(
+            host,
+            "This turns off Virtualization-Based Security and everything that runs on it:\n\n- Memory Integrity (HVCI)\n- Credential Guard and LSA protection (LsaCfgFlags)\n- System Guard\n\nIt also changes your boot configuration (BCD): hypervisorlaunchtype and vsmlaunchtype are set to off, so the Windows hypervisor no longer starts. Hyper-V virtual machines, WSL 2, Windows Sandbox and other features that need the hypervisor stop working until it is turned back on.\n\nThe change applies after a restart. Enable on this card later turns VBS and the hypervisor back on, and Memory Integrity has its own Enable once VBS is on. Enable does not turn Credential Guard, LSA protection or System Guard back on: if your PC or your organization relies on them, turn them on again through Windows Security or Group Policy.\n\nContinue?",
+            "Disable VBS & HVCI",
+            Icon::Warning,
+        ) {
+            return;
+        }
         let boot_config_ok = apply_vbs_disable_registry();
         self.after_change(host);
         self.done(
             host,
-            "VBS & HVCI disabled. Restart your PC.",
+            "VBS, HVCI and Credential Guard disabled. Restart your PC.",
             !boot_config_ok,
             None,
         );
@@ -1810,16 +1822,18 @@ impl SystemPage {
                     },
                     &ex,
                 );
-                host.dialog(
+                let cause = ex.to_string();
+                self.done(
+                    host,
                     &if enable {
                         format!("Some Hyper-V components could not be enabled.\n\n{ex}")
                     } else {
                         format!("Hyper-V could not be disabled.\n\n{ex}")
                     },
-                    TITLE,
-                    Buttons::Ok,
-                    Icon::Error,
+                    true,
+                    Some(&cause),
                 );
+                self.refresh_hyper_v();
             }
         }
         app_state::end_operation();
@@ -2038,6 +2052,13 @@ impl SystemPage {
         xos_sys::ops::reset();
         let selected = self.st.lock().unwrap().bg_msg_selected;
         if selected < 0 || selected as usize >= BG_MSG_TAGS.len() {
+            log::log("[System] Background message rate Apply pressed with no rate selected; nothing changed.");
+            host.dialog(
+                "Choose a rate in the list first, then press Apply.",
+                TITLE,
+                Buttons::Ok,
+                Icon::Information,
+            );
             return;
         }
         let ms = BG_MSG_TAGS[selected as usize];
