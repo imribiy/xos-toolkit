@@ -107,6 +107,7 @@ const SEARCH_IFEO_KEYS: [&str; 3] = [
 const BG_MSG_TAGS: [i32; 2] = [20, 8];
 const BG_MSG_OPTIONS: [&str; 2] = ["50 Hz (Low)", "125 Hz (Default)"];
 
+const RESUME_MIN_BUILD: i32 = 22631;
 const RESUME_ENABLED_MSG: &str = "Resume Enabled. Please reboot.";
 const RESUME_DISABLED_MSG: &str = "Resume Disabled. Please reboot.";
 
@@ -136,6 +137,7 @@ const CARD_IDS: [&str; 20] = [
 struct State {
     badges: HashMap<&'static str, (String, Option<String>)>,
     bg_msg_visible: bool,
+    resume_visible: bool,
     bg_msg_selected: i32,
     hvci_enable_enabled: bool,
     hvci_note_visible: bool,
@@ -642,6 +644,7 @@ impl SystemPage {
             st: Mutex::new(State {
                 badges,
                 bg_msg_visible: get_windows_build_number() >= 22621,
+                resume_visible: get_windows_build_number() >= RESUME_MIN_BUILD,
                 bg_msg_selected: -1,
                 hvci_enable_enabled: true,
                 hvci_note_visible: false,
@@ -844,7 +847,7 @@ impl SystemPage {
             None,
         );
 
-        let resume_state = if get_windows_build_number() < 22631 {
+        let resume_state = if get_windows_build_number() < RESUME_MIN_BUILD {
             "N/A"
         } else {
             let policy = reg_get_dword(CDR_POLICY_KEY, "value");
@@ -2191,7 +2194,8 @@ impl Page for SystemPage {
             "resume",
             "Resume",
             "Resume lets you continue on this PC an app or file you were using on your phone. Disable stops the Resume host and blocks the setting. Enabling may also need the Cross Device Experience Host app, which the XOS playbook removes; it comes back from the Microsoft Store.",
-        ));
+        )
+        .visible(st.resume_visible));
         m = m.card(
             card_with_desc(
                 &st,
@@ -2377,6 +2381,17 @@ mod tests {
             assert!(app_state::reboot_required(), "{msg}");
         }
         app_state::clear();
+    }
+
+    #[test]
+    fn resume_card_hidden_below_min_build() {
+        let page = SystemPage::new();
+        page.st.lock().unwrap().resume_visible = false;
+        let m = page.model();
+        assert!(m.cards.iter().any(|c| c.id == "resume" && !c.visible));
+        page.st.lock().unwrap().resume_visible = true;
+        let m = page.model();
+        assert!(m.cards.iter().any(|c| c.id == "resume" && c.visible));
     }
 
     #[test]
