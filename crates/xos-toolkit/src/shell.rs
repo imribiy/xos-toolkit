@@ -456,6 +456,25 @@ impl Shell {
     }
 }
 
+fn repaint_after_restore(ui: &AppWindow) {
+    use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
+    let weak = ui.as_weak();
+    let mut minimized = false;
+    ui.window().on_winit_window_event(move |_, event| {
+        if let WindowEvent::Resized(size) = event {
+            if size.width == 0 || size.height == 0 {
+                minimized = true;
+            } else if minimized {
+                minimized = false;
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_repaint_epoch(ui.get_repaint_epoch().wrapping_add(1));
+                }
+            }
+        }
+        EventResult::Propagate
+    });
+}
+
 fn apply_title_bar(ui: &AppWindow, dark: bool) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     if let Ok(h) = ui.window().window_handle().window_handle() {
@@ -945,6 +964,7 @@ pub fn run(pages: Vec<Arc<dyn Page>>) -> Result<(), slint::PlatformError> {
     let start = if dev_screenshot { std::env::var("XOS_DEV_START_PAGE").unwrap_or_default() } else { "About".to_string() };
     shell.render_nav(&ui);
     shell.navigate_to(&start, None);
+    repaint_after_restore(&ui);
 
     {
         let s = shell.clone();

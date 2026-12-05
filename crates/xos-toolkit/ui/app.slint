@@ -148,6 +148,15 @@ export component AppWindow inherits Window {
         Modal.open = root.modal-open;
     }
 
+    in property <int> repaint-epoch;
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        background: Math.mod(root.repaint-epoch, 2) == 0 ? transparent : #ffffff00;
+    }
+
     HorizontalLayout {
         Rectangle {
             width: 240px;
